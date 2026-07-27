@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: Laravel Notification Service API
+  version: 1.0.0
+  description: Asynchronous notification delivery through email and Telegram stubs.
+servers:
+  - url: http://localhost:8080/api
+paths:
+  /notifications:
+    post:
+      summary: Create a notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotification"
+      responses:
+        "202":
+          description: Notification accepted
+        "422":
+          description: Validation error
+  /notifications/{notification}:
+    get:
+      summary: Get notification status
+      parameters:
+        - $ref: "#/components/parameters/NotificationId"
+      responses:
+        "200":
+          description: Notification
+        "404":
+          description: Not found
+  /users/{user}/notifications:
+    get:
+      summary: Get user notification history
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [processing, sent, error]
+        - name: channel
+          in: query
+          schema:
+            type: string
+            enum: [email, telegram]
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: Paginated history
+  /users/{user}/notification-reports:
+    post:
+      summary: Request a CSV report
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date_from, date_to]
+              properties:
+                date_from:
+                  type: string
+                  format: date
+                date_to:
+                  type: string
+                  format: date
+      responses:
+        "202":
+          description: Report accepted
+  /notification-reports/{notificationReport}:
+    get:
+      summary: Get report status
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Report status
+  /notification-reports/{notificationReport}/download:
+    get:
+      summary: Download completed CSV report
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "409":
+          description: Report is not ready
+components:
+  parameters:
+    NotificationId:
+      name: notification
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserId:
+      name: user
+      in: path
+      required: true
+      schema:
+        type: integer
+    ReportId:
+      name: notificationReport
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateNotification:
+      type: object
+      required: [user_id, message, channel]
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+        message:
+          type: string
+          maxLength: 500
+        channel:
+          type: string
+          enum: [email, telegram]
