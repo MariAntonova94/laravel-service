@@ -1,4 +1,4 @@
-FROM php:8.3-fpm-alpine3.24 AS app
+FROM php:8.5-fpm-alpine3.24 AS app
 
 RUN apk add --no-cache \
         bash \
