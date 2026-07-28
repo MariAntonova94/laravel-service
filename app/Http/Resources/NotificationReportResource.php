@@ -23,7 +23,6 @@ final class NotificationReportResource extends JsonResource
             'date_from' => $this->date_from->toDateString(),
             'date_to' => $this->date_to->toDateString(),
             'status' => $this->status->value,
-            'last_error' => $this->last_error,
             'download_url' => $this->when(
                 $this->status === NotificationReportStatus::Ready,
                 fn (): string => route('notification-reports.download', $this->resource)

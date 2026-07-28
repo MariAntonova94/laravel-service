@@ -1,7 +1,7 @@
-.PHONY: init up down logs seed test analyse style fix-style quality clean
+.PHONY: init up down logs seed test analyse style fix-style quality verify clean
 
 init:
-	@test -f .env || cp .env.example .env
+	@test -f .env || ./scripts/setup-env.sh
 	docker compose up -d --build
 	docker compose exec app php artisan db:seed --force
 
@@ -9,7 +9,7 @@ up:
 	docker compose up -d
 
 down:
-	docker compose down
+	docker compose down --remove-orphans
 
 logs:
 	docker compose logs -f --tail=200
@@ -31,6 +31,9 @@ fix-style:
 
 quality:
 	docker compose exec app composer quality
+
+verify:
+	./scripts/verify.sh
 
 clean:
 	docker compose down -v --remove-orphans

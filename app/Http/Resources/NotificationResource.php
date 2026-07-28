@@ -23,7 +23,6 @@ final class NotificationResource extends JsonResource
             'channel' => $this->channel,
             'status' => $this->status->value,
             'attempts_count' => $this->attempts_count,
-            'last_error' => $this->last_error,
             'sent_at' => $this->sent_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

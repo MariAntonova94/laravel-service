@@ -60,14 +60,14 @@ final class SendNotificationJob implements ShouldQueue
 
     public function handle(NotificationChannelRegistry $registry): void
     {
-        $notification = Notification::query()->findOrFail($this->notificationId);
+        $attempt = DB::transaction(function (): ?NotificationAttempt {
+            $notification = Notification::query()
+                ->lockForUpdate()
+                ->findOrFail($this->notificationId);
 
-        if ($notification->status !== NotificationStatus::Processing) {
-            return;
-        }
-
-        $attempt = DB::transaction(function () use ($notification): NotificationAttempt {
-            $notification->refresh();
+            if ($notification->status !== NotificationStatus::Processing) {
+                return null;
+            }
 
             $nextAttempt = $notification->attempts_count + 1;
 
@@ -83,29 +83,46 @@ final class SendNotificationJob implements ShouldQueue
             ]);
         });
 
+        if ($attempt === null) {
+            return;
+        }
+
+        $notification = Notification::query()->findOrFail($this->notificationId);
+
         try {
             $result = $registry->resolve($notification->channel)->send($notification);
 
-            DB::transaction(function () use ($notification, $attempt, $result): void {
+            DB::transaction(function () use ($attempt, $result): void {
+                $lockedNotification = Notification::query()
+                    ->lockForUpdate()
+                    ->findOrFail($this->notificationId);
+
                 $attempt->forceFill([
                     'status' => NotificationAttemptStatus::Succeeded,
                     'provider_message_id' => $result->providerMessageId,
                     'finished_at' => now(),
                 ])->save();
 
-                $notification->refresh();
-                $notification->markAsSent();
+                if ($lockedNotification->status === NotificationStatus::Processing) {
+                    $lockedNotification->markAsSent();
+                }
             });
         } catch (Throwable $exception) {
-            $attempt->forceFill([
-                'status' => NotificationAttemptStatus::Failed,
-                'error_message' => $exception->getMessage(),
-                'finished_at' => now(),
-            ])->save();
+            DB::transaction(function () use ($attempt, $exception): void {
+                $attempt->forceFill([
+                    'status' => NotificationAttemptStatus::Failed,
+                    'error_message' => self::safeErrorMessage($exception),
+                    'finished_at' => now(),
+                ])->save();
 
-            $notification->forceFill([
-                'last_error' => $exception->getMessage(),
-            ])->save();
+                Notification::query()
+                    ->whereKey($this->notificationId)
+                    ->where('status', NotificationStatus::Processing->value)
+                    ->update([
+                        'last_error' => self::safeErrorMessage($exception),
+                        'updated_at' => now(),
+                    ]);
+            });
 
             throw $exception;
         }
@@ -113,12 +130,25 @@ final class SendNotificationJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $notification = Notification::query()->find($this->notificationId);
+        DB::transaction(function () use ($exception): void {
+            $notification = Notification::query()
+                ->lockForUpdate()
+                ->find($this->notificationId);
 
-        if ($notification === null || $notification->status === NotificationStatus::Sent) {
-            return;
-        }
+            if ($notification === null || $notification->status !== NotificationStatus::Processing) {
+                return;
+            }
 
-        $notification->markAsError($exception?->getMessage() ?? 'Unknown delivery error.');
+            $notification->markAsError(
+                $exception === null ? 'Unknown delivery error.' : self::safeErrorMessage($exception)
+            );
+        });
+    }
+
+    private static function safeErrorMessage(Throwable $exception): string
+    {
+        $message = preg_replace('/[\\x00-\\x1F\\x7F]/u', ' ', $exception->getMessage());
+
+        return mb_substr(trim($message ?? 'Delivery error.'), 0, 2000);
     }
 }

@@ -108,6 +108,30 @@ final class NotificationReportTest extends TestCase
         Storage::disk('local')->assertMissing('reports/'.$report->id.'.tmp');
     }
 
+    public function test_failed_callback_does_not_overwrite_ready_report(): void
+    {
+        Storage::fake('local');
+
+        $report = NotificationReport::query()->create([
+            'user_id' => User::factory()->create()->id,
+            'date_from' => CarbonImmutable::parse('2026-07-01'),
+            'date_to' => CarbonImmutable::parse('2026-07-31'),
+            'status' => NotificationReportStatus::Ready,
+            'file_path' => 'reports/already-ready.csv',
+            'completed_at' => now(),
+        ]);
+
+        (new GenerateNotificationReportJob($report->id))->failed(
+            new RuntimeException('Late duplicate failure.')
+        );
+
+        $report->refresh();
+
+        self::assertSame(NotificationReportStatus::Ready, $report->status);
+        self::assertSame('reports/already-ready.csv', $report->file_path);
+        self::assertNull($report->last_error);
+    }
+
     public function test_unfinished_report_cannot_be_downloaded(): void
     {
         $report = NotificationReport::query()->create([
@@ -119,5 +143,20 @@ final class NotificationReportTest extends TestCase
 
         $this->get('/api/notification-reports/'.$report->id.'/download')
             ->assertConflict();
+    }
+
+    public function test_internal_report_error_is_not_exposed_by_api(): void
+    {
+        $report = NotificationReport::query()->create([
+            'user_id' => User::factory()->create()->id,
+            'date_from' => CarbonImmutable::parse('2026-07-01'),
+            'date_to' => CarbonImmutable::parse('2026-07-31'),
+            'status' => NotificationReportStatus::Error,
+            'last_error' => 'Private filesystem path.',
+        ]);
+
+        $this->getJson('/api/notification-reports/'.$report->id)
+            ->assertOk()
+            ->assertJsonMissing(['last_error' => 'Private filesystem path.']);
     }
 }

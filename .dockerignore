@@ -1,11 +1,15 @@
 .git
 .github
 .env
+.runtime
+diagnostics
 vendor
 node_modules
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
-.phpunit.cache
+.phpunit.cache*
 .phpstan.cache
+*.bak
+report.csv

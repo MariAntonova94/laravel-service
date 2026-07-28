@@ -22,7 +22,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['published_at', 'available_at']);
-            $table->index(['type', 'aggregate_id']);
+            $table->unique(['type', 'aggregate_id']);
         });
     }
 

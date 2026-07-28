@@ -91,4 +91,15 @@ final class NotificationApiTest extends TestCase
             ->assertJsonPath('data.0.channel', 'email')
             ->assertJsonPath('data.0.status', NotificationStatus::Sent->value);
     }
+
+    public function test_internal_delivery_error_is_not_exposed_by_api(): void
+    {
+        $notification = Notification::factory()->failed()->create([
+            'last_error' => 'Secret provider response.',
+        ]);
+
+        $this->getJson('/api/notifications/'.$notification->id)
+            ->assertOk()
+            ->assertJsonMissing(['last_error' => 'Secret provider response.']);
+    }
 }

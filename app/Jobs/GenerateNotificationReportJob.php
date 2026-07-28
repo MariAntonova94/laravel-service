@@ -9,6 +9,7 @@ use App\Domain\Notifications\Enums\NotificationStatus;
 use App\Models\NotificationReport;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -35,6 +36,18 @@ final class GenerateNotificationReportJob implements ShouldQueue
     public function backoff(): array
     {
         return [30, 120, 300];
+    }
+
+    /**
+     * @return list<WithoutOverlapping>
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping('notification-report:'.$this->reportId))
+                ->releaseAfter(15)
+                ->expireAfter(180),
+        ];
     }
 
     public function handle(): void
@@ -117,7 +130,9 @@ final class GenerateNotificationReportJob implements ShouldQueue
                 Storage::disk('local')->delete($finalPath);
             }
 
-            Storage::disk('local')->move($temporaryPath, $finalPath);
+            if (! Storage::disk('local')->move($temporaryPath, $finalPath)) {
+                throw new RuntimeException('Unable to finalize report file.');
+            }
 
             $report->forceFill([
                 'status' => NotificationReportStatus::Ready,
@@ -129,7 +144,7 @@ final class GenerateNotificationReportJob implements ShouldQueue
             Storage::disk('local')->delete($temporaryPath);
 
             $report->forceFill([
-                'last_error' => $exception->getMessage(),
+                'last_error' => self::safeErrorMessage($exception),
             ])->save();
 
             throw $exception;
@@ -140,16 +155,22 @@ final class GenerateNotificationReportJob implements ShouldQueue
     {
         Storage::disk('local')->delete($this->temporaryPath());
 
-        $report = NotificationReport::query()->find($this->reportId);
+        DB::transaction(function () use ($exception): void {
+            $report = NotificationReport::query()
+                ->lockForUpdate()
+                ->find($this->reportId);
 
-        if ($report === null || $report->status === NotificationReportStatus::Ready) {
-            return;
-        }
+            if ($report === null || $report->status !== NotificationReportStatus::Processing) {
+                return;
+            }
 
-        $report->forceFill([
-            'status' => NotificationReportStatus::Error,
-            'last_error' => $exception?->getMessage() ?? 'Unknown report generation error.',
-        ])->save();
+            $report->forceFill([
+                'status' => NotificationReportStatus::Error,
+                'last_error' => $exception === null
+                    ? 'Unknown report generation error.'
+                    : self::safeErrorMessage($exception),
+            ])->save();
+        });
     }
 
     private function temporaryPath(): string
@@ -160,5 +181,12 @@ final class GenerateNotificationReportJob implements ShouldQueue
     private function finalPath(): string
     {
         return 'reports/'.$this->reportId.'.csv';
+    }
+
+    private static function safeErrorMessage(Throwable $exception): string
+    {
+        $message = preg_replace('/[\\x00-\\x1F\\x7F]/u', ' ', $exception->getMessage());
+
+        return mb_substr(trim($message ?? 'Report generation error.'), 0, 2000);
     }
 }

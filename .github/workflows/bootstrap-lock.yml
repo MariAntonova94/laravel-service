@@ -1,0 +1,66 @@
+name: Bootstrap Composer Lock
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  create-lock:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stop when lock already exists
+        id: lock
+        shell: bash
+        run: |
+          if [ -f composer.lock ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup PHP
+        if: steps.lock.outputs.exists == 'false'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, intl, mbstring, pdo_pgsql, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - name: Generate lock file
+        if: steps.lock.outputs.exists == 'false'
+        run: >-
+          composer update
+          --no-interaction
+          --prefer-dist
+          --no-progress
+          --no-install
+          --no-scripts
+          --no-plugins
+
+      - name: Commit lock file
+        if: steps.lock.outputs.exists == 'false'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composer.lock
+          git commit -m "Lock Composer dependencies"
+          git push
+
+      - name: Run final CI against the lock file
+        if: steps.lock.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main

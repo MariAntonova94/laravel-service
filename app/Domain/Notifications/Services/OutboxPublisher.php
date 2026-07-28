@@ -53,7 +53,7 @@ final class OutboxPublisher
 
                     $message->forceFill([
                         'attempts_count' => $message->attempts_count + 1,
-                        'last_error' => $exception->getMessage(),
+                        'last_error' => self::safeErrorMessage($exception),
                         'available_at' => now()->addSeconds(max(1, $delay)),
                     ])->save();
                 }
@@ -70,4 +70,11 @@ final class OutboxPublisher
 
         return $handled;
     }
+    private static function safeErrorMessage(Throwable $exception): string
+    {
+        $message = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $exception->getMessage());
+
+        return mb_substr(trim($message ?? 'Outbox publishing error.'), 0, 2000);
+    }
+
 }

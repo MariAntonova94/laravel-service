@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: Asynchronous notification delivery through email and Telegram stubs.
 servers:
-  - url: http://localhost:8080/api
+  - url: http://127.0.0.1:8080/api
 paths:
   /notifications:
     post:
@@ -18,8 +18,14 @@ paths:
       responses:
         "202":
           description: Notification accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationResponse"
         "422":
           description: Validation error
+        "429":
+          description: Rate limit exceeded
   /notifications/{notification}:
     get:
       summary: Get notification status
@@ -27,12 +33,18 @@ paths:
         - $ref: "#/components/parameters/NotificationId"
       responses:
         "200":
-          description: Notification
+          description: Notification status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationResponse"
         "404":
           description: Not found
+        "429":
+          description: Rate limit exceeded
   /users/{user}/notifications:
     get:
-      summary: Get user notification history
+      summary: Get paginated user notification history
       parameters:
         - $ref: "#/components/parameters/UserId"
         - name: status
@@ -51,9 +63,16 @@ paths:
             type: integer
             minimum: 1
             maximum: 100
+            default: 20
       responses:
         "200":
           description: Paginated history
+        "404":
+          description: User not found
+        "422":
+          description: Invalid filters
+        "429":
+          description: Rate limit exceeded
   /users/{user}/notification-reports:
     post:
       summary: Request a CSV report
@@ -64,18 +83,20 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [date_from, date_to]
-              properties:
-                date_from:
-                  type: string
-                  format: date
-                date_to:
-                  type: string
-                  format: date
+              $ref: "#/components/schemas/CreateReport"
       responses:
         "202":
           description: Report accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResponse"
+        "404":
+          description: User not found
+        "422":
+          description: Validation error
+        "429":
+          description: Rate limit exceeded
   /notification-reports/{notificationReport}:
     get:
       summary: Get report status
@@ -84,6 +105,14 @@ paths:
       responses:
         "200":
           description: Report status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResponse"
+        "404":
+          description: Report not found
+        "429":
+          description: Rate limit exceeded
   /notification-reports/{notificationReport}/download:
     get:
       summary: Download completed CSV report
@@ -97,8 +126,12 @@ paths:
               schema:
                 type: string
                 format: binary
+        "404":
+          description: Report or file not found
         "409":
           description: Report is not ready
+        "429":
+          description: Rate limit exceeded
 components:
   parameters:
     NotificationId:
@@ -114,6 +147,7 @@ components:
       required: true
       schema:
         type: integer
+        minimum: 1
     ReportId:
       name: notificationReport
       in: path
@@ -124,6 +158,7 @@ components:
   schemas:
     CreateNotification:
       type: object
+      additionalProperties: false
       required: [user_id, message, channel]
       properties:
         user_id:
@@ -135,3 +170,82 @@ components:
         channel:
           type: string
           enum: [email, telegram]
+    CreateReport:
+      type: object
+      additionalProperties: false
+      required: [date_from, date_to]
+      properties:
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+    Notification:
+      type: object
+      required: [id, user_id, message, channel, status, attempts_count, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: integer
+        message:
+          type: string
+        channel:
+          type: string
+          enum: [email, telegram]
+        status:
+          type: string
+          enum: [processing, sent, error]
+        attempts_count:
+          type: integer
+          minimum: 0
+        sent_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    NotificationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Notification"
+    Report:
+      type: object
+      required: [id, user_id, date_from, date_to, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: integer
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [processing, ready, error]
+        download_url:
+          type: string
+          format: uri
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    ReportResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Report"

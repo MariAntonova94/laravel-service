@@ -3,7 +3,13 @@
   "name": "mariantonova94/laravel-service",
   "type": "project",
   "description": "Reliable multi-channel notification service built with Laravel.",
-  "keywords": ["laravel", "notifications", "queue", "outbox", "api"],
+  "keywords": [
+    "laravel",
+    "notifications",
+    "queue",
+    "outbox",
+    "api"
+  ],
   "license": "MIT",
   "require": {
     "php": "^8.2",
@@ -52,8 +58,10 @@
     "quality": [
       "@style",
       "@analyse",
-      "@test"
-    ]
+      "@test",
+      "@audit"
+    ],
+    "audit": "composer audit --locked"
   },
   "extra": {
     "laravel": {

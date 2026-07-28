@@ -6,19 +6,37 @@ x-app-service: &app-service
     target: app
   env_file:
     - .env
+  environment:
+    APP_KEY: "${APP_KEY:?Run scripts/setup-env.sh or scripts/setup-env.ps1 first}"
+    DB_PASSWORD: "${DB_PASSWORD:?Run the environment setup script first}"
+    REDIS_PASSWORD: "${REDIS_PASSWORD:?Run the environment setup script first}"
   restart: unless-stopped
+  init: true
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
   depends_on:
     db:
       condition: service_healthy
     redis:
       condition: service_healthy
   volumes:
-    - reports_storage:/var/www/html/storage/app/private/reports
+    - app_storage:/var/www/html/storage
+    - bootstrap_cache:/var/www/html/bootstrap/cache
+  networks:
+    - backend
 
 services:
   app:
     <<: *app-service
-    command: sh -c "php artisan migrate --force && php-fpm -F"
+    command: ["sh", "-c", "php artisan migrate --force && exec php-fpm -F"]
+    networks:
+      - edge
+      - backend
     healthcheck:
       test: ["CMD", "php", "artisan", "about"]
       interval: 10s
@@ -31,11 +49,21 @@ services:
       context: .
       target: web
     ports:
-      - "${APP_PORT:-8080}:80"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
     depends_on:
       app:
         condition: service_healthy
+    networks:
+      - edge
 
   queue:
     <<: *app-service
@@ -65,16 +93,19 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16.14-alpine3.23
     environment:
       POSTGRES_DB: "${DB_DATABASE:-laravel_service}"
       POSTGRES_USER: "${DB_USERNAME:-laravel_service}"
-      POSTGRES_PASSWORD: "${DB_PASSWORD:-laravel_service}"
-    ports:
-      - "${DB_FORWARD_PORT:-5432}:5432"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Run the environment setup script first}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
     healthcheck:
       test:
         [
@@ -87,13 +118,27 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "${REDIS_FORWARD_PORT:-6379}:6379"
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Run the environment setup script first}"
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server
+        --appendonly yes
+        --appendfsync always
+        --save ""
+        --requirepass "$${REDIS_PASSWORD}"
     volumes:
       - redis_data:/data
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -101,4 +146,10 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  reports_storage:
+  app_storage:
+  bootstrap_cache:
+
+networks:
+  edge:
+  backend:
+    internal: true

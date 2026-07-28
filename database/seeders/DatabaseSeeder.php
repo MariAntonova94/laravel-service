@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 final class DatabaseSeeder extends Seeder
 {
@@ -15,7 +16,7 @@ final class DatabaseSeeder extends Seeder
             ['email' => 'demo@example.com'],
             [
                 'name' => 'Demo User',
-                'password' => 'password',
+                'password' => Str::random(48),
             ]
         );
     }

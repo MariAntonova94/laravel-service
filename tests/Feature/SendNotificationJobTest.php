@@ -19,7 +19,6 @@ final class SendNotificationJobTest extends TestCase
 {
     use RefreshDatabase;
 
-
     public function test_job_retry_policy_is_configured(): void
     {
         $job = new SendNotificationJob('00000000-0000-0000-0000-000000000000');
@@ -50,6 +49,20 @@ final class SendNotificationJobTest extends TestCase
 
         self::assertSame(0, $channel->calls);
         self::assertSame(0, $notification->attempts()->count());
+    }
+
+    public function test_failed_callback_does_not_overwrite_sent_status(): void
+    {
+        $notification = Notification::factory()->sent()->create(['channel' => 'email']);
+
+        (new SendNotificationJob($notification->id))->failed(
+            new ChannelDeliveryException('Late duplicate failure.')
+        );
+
+        $notification->refresh();
+
+        self::assertSame(NotificationStatus::Sent, $notification->status);
+        self::assertNull($notification->last_error);
     }
 
     public function test_successful_delivery_marks_notification_as_sent(): void
