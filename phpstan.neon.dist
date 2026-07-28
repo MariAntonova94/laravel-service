@@ -10,6 +10,6 @@ parameters:
         - database
         - routes
 
-    tmpDir: storage/phpstan
+    tmpDir: .phpstan-cache
 
     reportUnmatchedIgnoredErrors: true
