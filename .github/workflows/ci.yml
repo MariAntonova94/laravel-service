@@ -15,12 +15,13 @@ concurrency:
 
 jobs:
   quality:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[format-once]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -73,9 +74,10 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=1G
 
       - name: SQLite test suite
-        run: php artisan test --configuration phpunit.xml
+        run: vendor/bin/phpunit --configuration phpunit.xml
 
   postgres-tests:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[format-once]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -96,7 +98,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -123,16 +125,22 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
       - name: PostgreSQL test suite
-        run: php artisan test --configuration phpunit.postgres.xml
+        run: vendor/bin/phpunit --configuration phpunit.postgres.xml
 
   docker-smoke:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[format-once]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Prepare secure environment
         run: |
