@@ -27,8 +27,7 @@ final class GenerateNotificationReportJob implements ShouldQueue
 
     public function __construct(
         public readonly string $reportId,
-    ) {
-    }
+    ) {}
 
     /**
      * @return list<int>

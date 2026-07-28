@@ -13,7 +13,7 @@ final class NotificationStateTest extends TestCase
 {
     public function test_sent_notification_cannot_be_marked_as_error(): void
     {
-        $notification = new Notification();
+        $notification = new Notification;
         $notification->id = 'test-id';
         $notification->status = NotificationStatus::Sent;
 

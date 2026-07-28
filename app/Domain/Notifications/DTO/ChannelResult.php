@@ -8,6 +8,5 @@ final readonly class ChannelResult
 {
     public function __construct(
         public string $providerMessageId,
-    ) {
-    }
+    ) {}
 }

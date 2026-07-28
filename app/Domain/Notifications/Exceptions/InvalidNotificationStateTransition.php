@@ -6,6 +6,4 @@ namespace App\Domain\Notifications\Exceptions;
 
 use DomainException;
 
-final class InvalidNotificationStateTransition extends DomainException
-{
-}
+final class InvalidNotificationStateTransition extends DomainException {}

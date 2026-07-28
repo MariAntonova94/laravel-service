@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domain\Notifications\Enums\NotificationStatus;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<\App\Models\Notification>
+ * @extends Factory<Notification>
  */
 final class NotificationFactory extends Factory
 {

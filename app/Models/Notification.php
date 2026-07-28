@@ -8,8 +8,8 @@ use App\Domain\Notifications\Enums\NotificationStatus;
 use App\Domain\Notifications\Exceptions\InvalidNotificationStateTransition;
 use Carbon\CarbonImmutable;
 use Database\Factories\NotificationFactory;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +22,7 @@ final class Notification extends Model
 {
     /** @use HasFactory<NotificationFactory> */
     use HasFactory;
+
     use HasUuids;
 
     /** @var list<string> */

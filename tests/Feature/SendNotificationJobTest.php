@@ -102,8 +102,7 @@ final class SendNotificationJobTest extends TestCase
         {
             public function __construct(
                 private readonly ChannelDeliveryException $exception,
-            ) {
-            }
+            ) {}
 
             public function send(Notification $notification): ChannelResult
             {

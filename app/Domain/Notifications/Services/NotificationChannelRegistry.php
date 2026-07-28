@@ -10,12 +10,11 @@ use App\Domain\Notifications\Exceptions\UnsupportedNotificationChannel;
 final readonly class NotificationChannelRegistry
 {
     /**
-     * @param array<string, NotificationChannel> $channels
+     * @param  array<string, NotificationChannel>  $channels
      */
     public function __construct(
         private array $channels,
-    ) {
-    }
+    ) {}
 
     public function resolve(string $name): NotificationChannel
     {
