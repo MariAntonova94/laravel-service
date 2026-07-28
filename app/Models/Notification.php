@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Notifications\Enums\NotificationStatus;
 use App\Domain\Notifications\Exceptions\InvalidNotificationStateTransition;
+use Carbon\CarbonImmutable;
 use Database\Factories\NotificationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property NotificationStatus $status
+ * @property CarbonImmutable|null $sent_at
+ */
 final class Notification extends Model
 {
     /** @use HasFactory<NotificationFactory> */
@@ -30,17 +35,12 @@ final class Notification extends Model
         'sent_at',
     ];
 
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'status' => NotificationStatus::class,
-            'attempts_count' => 'integer',
-            'sent_at' => 'immutable_datetime',
-        ];
-    }
+    /** @var array<string, string> */
+    protected $casts = [
+        'status' => NotificationStatus::class,
+        'attempts_count' => 'integer',
+        'sent_at' => 'immutable_datetime',
+    ];
 
     /**
      * @return BelongsTo<User, $this>
